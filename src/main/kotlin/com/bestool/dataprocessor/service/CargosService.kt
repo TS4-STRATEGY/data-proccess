@@ -3,6 +3,7 @@ package com.bestool.dataprocessor.service
 import com.bestool.dataprocessor.entity.BTDetalleCargos
 import com.bestool.dataprocessor.repository.BTDetalleCargosRepository
 import com.bestool.dataprocessor.utils.Utils.Companion.moveToProcessed
+import com.bestool.dataprocessor.utils.Utils.Companion.splitPipeRecord
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.io.File
@@ -37,7 +38,7 @@ class CargosService(private val cargosRepository: BTDetalleCargosRepository) {
             }
             val allSuccessful = linesList.mapIndexed { index, line ->
                 processCargos(
-                    line.replace("||", "|VACÍO|").split("|"), file.name, index + 1
+                    splitPipeRecord(line), file.name, index + 1
                 )
             }.reduce { acc, result -> acc && result }
             if (allSuccessful) {

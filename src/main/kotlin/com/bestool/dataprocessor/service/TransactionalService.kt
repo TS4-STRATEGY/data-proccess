@@ -18,11 +18,13 @@ class TransactionalService(
     fun guardarBatchMyBatis(batch: List<BatisTDetalleLlamadas>, fileName: String) {
         try {
 
-            val nextId = detalleLlamadasMapper.getNextDetalleLlamadaId()
-            var currentId = nextId
+            val ids = detalleLlamadasMapper.getNextDetalleLlamadaIds(batch.size)
+            if (ids.size != batch.size) {
+                throw IllegalStateException("No se pudieron reservar IDs suficientes para el batch de $fileName")
+            }
 
-            val itemsConId = batch.map { item ->
-                item.copy(id = currentId++ ) // asumiendo que tu DTO permite `.copy()`
+            val itemsConId = batch.zip(ids).map { (item, id) ->
+                item.copy(id = id)
             }
             detalleLlamadasMapper.insertBatch(itemsConId)
 
@@ -41,4 +43,3 @@ class TransactionalService(
 
 
 }
-

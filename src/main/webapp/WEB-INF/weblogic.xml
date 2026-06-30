@@ -10,6 +10,12 @@
         <jndi-name>jdbc/USP</jndi-name>
     </resource-description>
 
+    <session-descriptor>
+        <timeout-secs>28800</timeout-secs>
+        <!-- Reduce the scavenging window so logout/session invalidation is reflected faster. -->
+        <invalidation-interval-secs>5</invalidation-interval-secs>
+    </session-descriptor>
+
     <!-- Configuración de roles (opcional) -->
     <security-role-assignment>
         <role-name>admin</role-name>

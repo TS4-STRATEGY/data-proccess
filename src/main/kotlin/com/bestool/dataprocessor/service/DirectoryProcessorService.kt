@@ -5,7 +5,6 @@ import com.bestool.dataprocessor.DynamicSQLInspector
 import com.bestool.dataprocessor.dto.BatisTDetalleLlamadas
 import com.bestool.dataprocessor.dto.FacturaDTO
 import com.bestool.dataprocessor.dto.ProgresoProceso
-import com.bestool.dataprocessor.entity.BTDetalleLlamadas
 import com.bestool.dataprocessor.entity.RegistroFactura
 import com.bestool.dataprocessor.repository.BTDetalleLlamadasRepository
 import com.bestool.dataprocessor.repository.RegistroFacturaRepository
@@ -14,6 +13,7 @@ import com.bestool.dataprocessor.utils.UtilCaster.Companion.crearDetalleLlamadas
 import com.bestool.dataprocessor.utils.Utils.Companion.moveFilesToRoot
 import com.bestool.dataprocessor.utils.Utils.Companion.moveToProcessed
 import com.bestool.dataprocessor.utils.Utils.Companion.saveProgress
+import com.bestool.dataprocessor.utils.Utils.Companion.splitPipeRecord
 import org.slf4j.LoggerFactory
 import org.springframework.core.task.TaskRejectedException
 import org.springframework.scheduling.annotation.Async
@@ -21,7 +21,6 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.TransactionTimedOutException
 import java.io.File
-import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.annotation.PostConstruct
 import javax.persistence.RollbackException
@@ -104,8 +103,12 @@ class DirectoryProcessorService(
         logger.info("Nueva programación configurada: $cronExpression")
     }
 
-    // Obtener la expresión cron en formato legible
     fun getCronExpression(): String {
+        return cronExpression
+    }
+
+    // Obtener la expresión cron en formato legible
+    fun getCronDescription(): String {
         val parts = cronExpression.split(" ")
         val seconds = parts[0]
         val minutes = parts[1]
@@ -204,22 +207,9 @@ class DirectoryProcessorService(
                             status = "COMPLETED"
                         ), registroFacturaRepository
                     )
-                } else if (progress.numeroLinea == progress.totalLinesInBase) {
-                    saveProgress(
-                        ProgresoProceso(
-                            factura = factura.numFactura,
-                            status = "COMPLETED"
-                        ), registroFacturaRepository
-                    )
                 } else {
-                    moveToProcessed(archivo, failedDirectory)
-                    saveProgress(
-                        ProgresoProceso(
-                            archivo = archivo.name,
-                            factura = factura.numFactura,
-                            status = "ERROR",
-                            numeroLinea = factura.cantidadRegistros
-                        ), registroFacturaRepository
+                    logger.info(
+                        "Factura ${factura.numFactura}: ${factura.cantidadRegistros}/${progress.totalLinesFile} registros cargados. Se continuará procesando."
                     )
                 }
             }
@@ -234,6 +224,7 @@ class DirectoryProcessorService(
         val batchSize = 500 // Tamaño del lote
         val allSuccess = AtomicBoolean(true)
         var lastProcessedLine: Long = 0
+        var processedLinesSinceLastSave = 0L
 
         // Leer el progreso guardado
         val progresoPrevio: RegistroFactura? = try {
@@ -260,9 +251,10 @@ class DirectoryProcessorService(
             file.bufferedReader().use { reader ->
                 val batch = mutableListOf<BatisTDetalleLlamadas>()
                 reader.useLines { lines ->
-                    lines.drop(lastProcessedLine.toInt()).forEachIndexed { _, line ->
+                    lines.drop(lastProcessedLine.toInt()).forEach { line ->
                         try {
-                            val values = line.replace("||", "|VACÍO|").split("|")
+                            processedLinesSinceLastSave++
+                            val values = splitPipeRecord(line)
 
                             val entity = crearDetalleLlamadasEntity(
                                 values,
@@ -285,9 +277,10 @@ class DirectoryProcessorService(
                                         factura = numFactura,
                                         archivo = file.name,
                                         status = "PROGRESS",
-                                        numeroLinea = batch.size.toLong(),
+                                        numeroLinea = processedLinesSinceLastSave,
                                     ), registroFacturaRepository
                                 )
+                                processedLinesSinceLastSave = 0
                                 batch.clear()
                             }
                         } catch (ex: Exception) {
@@ -305,9 +298,10 @@ class DirectoryProcessorService(
                                 factura = numFactura,
                                 archivo = file.name,
                                 status = "PROGRESS",
-                                numeroLinea = batch.size.toLong(),
+                                numeroLinea = processedLinesSinceLastSave,
                             ), registroFacturaRepository
                         )
+                        processedLinesSinceLastSave = 0
                     }
                 }
             }

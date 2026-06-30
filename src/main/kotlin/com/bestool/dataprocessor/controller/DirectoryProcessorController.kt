@@ -193,7 +193,7 @@ class DirectoryProcessorController(private val directoryProcessorService: Direct
     ): ResponseEntity<String> {
         return try {
             directoryProcessorService.updateCronSchedule(seconds, minutes, hours, dayOfMonth, month, dayOfWeek)
-            ResponseEntity.ok("Programación actualizada: ${directoryProcessorService.getCronExpression()}")
+            ResponseEntity.ok("Programación actualizada: ${directoryProcessorService.getCronDescription()}")
         } catch (e: IllegalArgumentException) {
             ResponseEntity.badRequest().body("Error: ${e.message}")
         }
@@ -202,7 +202,7 @@ class DirectoryProcessorController(private val directoryProcessorService: Direct
     @Operation(summary = "Consultar programación actual", description = "Devuelve la programación actual en un formato legible.")
     @GetMapping("/current-schedule")
     fun getCurrentSchedule(): ResponseEntity<String> {
-        return ResponseEntity.ok(directoryProcessorService.getCronExpression())
+        return ResponseEntity.ok(directoryProcessorService.getCronDescription())
     }
 
 

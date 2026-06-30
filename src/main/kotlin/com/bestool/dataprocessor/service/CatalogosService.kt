@@ -10,6 +10,7 @@ import com.bestool.dataprocessor.utils.UtilCaster.Companion.obtenerOInsertarEnCa
 import com.bestool.dataprocessor.utils.Utils.Companion.moveToProcessed
 import com.bestool.dataprocessor.utils.Utils.Companion.removeDuplicates
 import com.bestool.dataprocessor.utils.Utils.Companion.saveProgress
+import com.bestool.dataprocessor.utils.Utils.Companion.splitPipeRecord
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.io.File
@@ -67,7 +68,7 @@ class CatalogosService(
 
         file.bufferedReader().useLines { lines ->
             lines.forEach { line ->
-                val values = line.replace("||", "|VACÍO|").split("|")
+                val values = splitPipeRecord(line)
                 processCatalog(values)
                 numFactura = values[0].toString()
                 lineCount++

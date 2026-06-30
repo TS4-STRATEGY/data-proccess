@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Select
 @Mapper
 interface DetalleLlamadasMapper {
     fun insertBatch(@Param("list") llamadas: List<BatisTDetalleLlamadas>)
-    @Select("SELECT SEQ_BT_DETALLE_LLAMADAS.NEXTVAL FROM DUAL")
-    fun getNextDetalleLlamadaId(): Long
+
+    @Select("SELECT SEQ_BT_DETALLE_LLAMADAS.NEXTVAL FROM DUAL CONNECT BY LEVEL <= #{count}")
+    fun getNextDetalleLlamadaIds(@Param("count") count: Int): List<Long>
 }

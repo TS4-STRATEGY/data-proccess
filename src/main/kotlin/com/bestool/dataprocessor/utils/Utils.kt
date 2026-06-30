@@ -160,6 +160,25 @@ open class Utils {
             }
         }
 
+        fun splitPipeRecord(record: String): List<String> {
+            val values = mutableListOf<String>()
+            var start = 0
+
+            record.forEachIndexed { index, char ->
+                if (char == '|') {
+                    values.add(normalizeEmptyField(record.substring(start, index)))
+                    start = index + 1
+                }
+            }
+
+            values.add(normalizeEmptyField(record.substring(start)))
+            return values
+        }
+
+        private fun normalizeEmptyField(value: String): String {
+            return value.takeIf { it.isNotEmpty() } ?: "VACÍO"
+        }
+
 
         fun moveFilesToRoot(directory: File) {
             directory.walkTopDown().forEach { file ->
@@ -241,12 +260,18 @@ open class Utils {
 
                         "DOWNLOAD" -> {
                             registroExistente.apply {
+                                val lineasEnBase = progreso.totalLinesInBase ?: 0
+                                val lineasArchivo = registroExistente.totalLinesFile.takeIf { it > 0 } ?: (progreso.totalLinesFile ?: 0)
                                 this.factura = factura
-                                this.status = if (progreso.totalLinesInBase == totalLinesFile) "COMPLETED" else "ERROR"
+                                this.status = when {
+                                    lineasArchivo > 0 && lineasEnBase == lineasArchivo -> "COMPLETED"
+                                    lineasArchivo > 0 && lineasEnBase > lineasArchivo -> "ERROR"
+                                    else -> "PROGRESS"
+                                }
                                 this.archivo = valorArchivoSeguro(registroExistente.archivo, progreso.archivo)
-                                this.numeroLinea = progreso.totalLinesInBase ?: 0
-                                this.totalLinesFile = registroExistente.totalLinesFile.takeIf { it > 0 } ?: (progreso.totalLinesFile ?: 0)
-                                this.totalLinesInBase = progreso.totalLinesInBase ?: totalLinesInBase
+                                this.numeroLinea = maxOf(numeroLinea, lineasEnBase)
+                                this.totalLinesFile = lineasArchivo
+                                this.totalLinesInBase = lineasEnBase
                             }
                         }
 
@@ -284,10 +309,17 @@ open class Utils {
                     )
                 }
 
-                registroFacturaRepository.save(nuevoRegistro)
+                val registroGuardado = registroFacturaRepository.save(nuevoRegistro)
 
-                logger.info("Progreso guardado en DB: $nuevoRegistro")
-                progreso.copy(factura = factura)
+                logger.info("Progreso guardado en DB: $registroGuardado")
+                ProgresoProceso(
+                    factura = registroGuardado.factura,
+                    archivo = registroGuardado.archivo,
+                    status = registroGuardado.status,
+                    numeroLinea = registroGuardado.numeroLinea,
+                    totalLinesFile = registroGuardado.totalLinesFile,
+                    totalLinesInBase = registroGuardado.totalLinesInBase
+                )
             } catch (e: Exception) {
                 logger.error("Error guardando progreso en DB: ${e.message}")
                 null

@@ -18,6 +18,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.sql.SQLIntegrityConstraintViolationException
+import java.math.BigDecimal
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
@@ -37,8 +38,13 @@ class UtilCaster {
         ): BatisTDetalleLlamadas? {
             return try {
 
-                val localidadDescripcion = values.getOrNull(4)?.uppercase() ?: "VACÍO"
-                val modalidadDescripcion = values.getOrNull(11)?.uppercase() ?: "VACÍO"
+                if (values.size <= 15) {
+                    logger.warn("Registro LL sin columna de centro de costos. Columnas recibidas: ${values.size}. Valores: $values")
+                }
+
+                val localidadDescripcion = values.getOrNull(4)?.trim()?.uppercase() ?: "VACÍO"
+                val modalidadDescripcion = values.getOrNull(11)?.trim()?.uppercase() ?: "VACÍO"
+                val idCentroCostos = parseNullableInt(values.getOrNull(15), "BDL_ID_CENTRO_COSTOS", values)
 
                 val poblacion = obtenerOInsertarEnCache(
                     cache = localidadesCache,
@@ -93,11 +99,24 @@ class UtilCaster {
                     clasificacion = values.getOrNull(12),
                     fechaCreacion = Date(),
                     activo = 1,
-                    idCentroCostos = values.getOrNull(15)?.toIntOrNull(),
+                    idCentroCostos = idCentroCostos,
                 )
 
             } catch (e: Exception) {
                 logger.error("Error creando entidad para los valores: $values", e)
+                null
+            }
+        }
+
+        private fun parseNullableInt(value: String?, fieldName: String, values: List<String>): Int? {
+            val normalized = value?.trim()
+                ?.takeIf { it.isNotEmpty() && !it.equals("VACÍO", ignoreCase = true) }
+                ?: return null
+
+            return try {
+                BigDecimal(normalized).toIntExact()
+            } catch (ex: Exception) {
+                logger.warn("No se pudo convertir $fieldName='$value' a entero. Valores: $values")
                 null
             }
         }

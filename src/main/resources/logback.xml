@@ -37,10 +37,6 @@
         </encoder>
     </appender>
 
-    <logger name="OracleErrorLogger" level="ERROR" additivity="false">
-        <appender-ref ref="SQL_ERRORS"/>
-    </logger>
-
     <appender name="SQL_ERRORS" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_PATH}/sql-errors.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
@@ -51,6 +47,10 @@
             <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSS} - %msg%n</pattern>
         </encoder>
     </appender>
+
+    <logger name="OracleErrorLogger" level="ERROR" additivity="false">
+        <appender-ref ref="SQL_ERRORS"/>
+    </logger>
 
     <!-- Hibernate errores -->
     <logger name="org.hibernate.engine.jdbc.spi.SqlExceptionHelper" level="ERROR" additivity="false">
@@ -69,12 +69,6 @@
         <appender-ref ref="ROLLING_FILE"/>
         <appender-ref ref="CONSOLE"/>
     </logger>
-
-    <!-- Root -->
-    <root level="ERROR">
-        <appender-ref ref="ROLLING_FILE" />
-        <appender-ref ref="CONSOLE" />
-    </root>
 
     <root level="INFO">
         <appender-ref ref="ROLLING_FILE" />
